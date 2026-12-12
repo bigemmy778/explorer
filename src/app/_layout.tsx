@@ -1,13 +1,14 @@
 import "./global.css";
 import { useEffect } from "react";
+import { Stack } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
-import { Stack } from "expo-router";
+import { AuthProvider, useAuth } from "@/lib/auth/auth-provider";
 
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     "Outfit-Regular": require("../../assets/fonts/Outfit-Regular.ttf"),
     "Outfit-Medium": require("../../assets/fonts/Outfit-Medium.ttf"),
     "Outfit-SemiBold": require("../../assets/fonts/Outfit-SemiBold.ttf"),
@@ -16,13 +17,33 @@ export default function RootLayout() {
     "Outfit-Black": require("../../assets/fonts/Outfit-Black.ttf"),
   });
 
-
-
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if (fontsLoaded || fontError) SplashScreen.hideAsync();
+  }, [fontsLoaded, fontError]);
 
-  if (!loaded && !error) return null;
+  if (!fontsLoaded && !fontError) return null;
 
-  return <Stack />;
+  return (
+    <AuthProvider>
+      <Navigator />
+    </AuthProvider>
+  );
+}
+
+// Route guard. `index` is the anchor: when the session changes, the guarded group the user
+// was in disappears, the router falls back to index, and index redirects by session.
+function Navigator() {
+  const { session } = useAuth();
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!session}>
+        <Stack.Screen name="(auth)" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!session}>
+        <Stack.Screen name="(app)" />
+      </Stack.Protected>
+    </Stack>
+  );
 }

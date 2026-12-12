@@ -27,6 +27,9 @@
   --color-danger: #E5484D;
   --color-danger-tint: #FDE4E7;
   --color-yellow-tint: #FFF3C7;
+  --color-scrim: rgba(11, 11, 26, 0.15);
+  --text-title: 32px;
+  --text-title--line-height: 1.15;
 
   /* Fonts: one file per weight, so each weight is its own family (font-bold does not switch files) */
   --font-sans: "PlusJakartaSans-Regular";

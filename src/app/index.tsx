@@ -1,22 +1,8 @@
-import "./global.css";
-import { Text, View } from "react-native";
-import { ArrowRight } from "lucide-react-native";
-import { useRouter } from "expo-router";
-import { Button } from "@/components/button";
+import { Redirect } from "expo-router";
+import { useAuth } from "@/lib/auth/auth-provider";
 
-
-
-export default function App() {
-  const router = useRouter();
-
-  return (
-    <View className="flex-1 items-center justify-center bg-white">
-   <Text className="text-heading font-jakarta-bold text-ink bg-primary mb-10">Welcome Felz!</Text>
-  <Button
-        title="Design system"
-        trailingIcon={ArrowRight}
-        onPress={() => router.push("/design-system")}
-      />
-    </View>
-  );
+// Entry point: signed-in users go home, guests see onboarding.
+export default function Index() {
+  const { session } = useAuth();
+  return <Redirect href={session ? "/home" : "/onboarding"} />;
 }
