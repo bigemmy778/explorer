@@ -5,6 +5,7 @@ import { colors } from "@/theme/colors";
 
 // Round icon-only button. The label is required because there is no text for screen readers.
 // `active` is for toggles like favorites: the icon turns red and filled.
+// A size-* or bg-* class passed in className replaces the default instead of fighting it.
 export function IconButton({
   icon,
   label,
@@ -17,12 +18,16 @@ export function IconButton({
   active?: boolean;
   className?: string;
 }) {
+  const custom = className ?? "";
+  const size = /(^|\s)size-/.test(custom) ? "" : "size-14";
+  const bg = /(^|\s)bg-/.test(custom) ? "" : "bg-canvas";
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={active === undefined ? undefined : { selected: active }}
-      className={`size-14 items-center justify-center rounded-full bg-canvas active:opacity-70 ${className ?? ""}`}
+      className={`items-center justify-center rounded-full active:opacity-70 ${size} ${bg} ${custom}`}
       {...props}
     >
       <Icon
