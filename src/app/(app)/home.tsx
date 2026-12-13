@@ -20,7 +20,8 @@ export default function Home() {
     <View className="flex-1 items-center justify-center gap-6 bg-canvas p-6">
       <Stack.Screen options={{ title: "Home", headerBackVisible: false, gestureEnabled: false }} />
       <View className="items-center gap-1">
-        <Text className="font-jakarta-extrabold text-heading text-ink">Welcome, {session?.name}</Text>
+        <Text className="font-jakarta text-caption text-muted">Signed in as</Text>
+        <Text className="font-jakarta-extrabold text-heading text-ink">{session?.name}</Text>
         <Text className="font-jakarta text-caption text-muted">{session?.email}</Text>
       </View>
       <Button

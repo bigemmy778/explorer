@@ -19,7 +19,11 @@ import { GlassPill } from "@/components/glass-pill";
 import { Icon } from "@/components/icon";
 import { colors } from "@/theme/colors";
 import { slides } from "@/data/onboarding-slides";
-const googleLogo = require("../../assets/images/google-logo.png");
+// 1. at the top with the other imports
+import { useAuth } from "@/lib/auth/auth-provider";
+import { messageFrom } from "@/lib/auth/errors";
+
+const googleLogo = require("@/assets/images/google-logo.png");
 
 export default function Onboarding() {
   const router = useRouter();
@@ -28,6 +32,9 @@ export default function Onboarding() {
   const [photoHeight, setPhotoHeight] = useState(0);
   const [index, setIndex] = useState(0);
   const slide = slides[index];
+
+  // 2. inside `export default function Onboarding() {`, next to `const router = useRouter();`
+  const { signInWithProvider } = useAuth();
 
   const onScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const next = Math.round(e.nativeEvent.contentOffset.x / width);
@@ -119,7 +126,8 @@ export default function Onboarding() {
             title="Continue with Google"
             variant="secondary"
             leading={<Image source={googleLogo} contentFit="contain" style={{ width: 20, height: 20 }} />}
-            onPress={() => RNAlert.alert("Google sign-in", "Google sign-in isn't connected yet.")}
+
+            onPress={() => signInWithProvider("google").catch((e) => RNAlert.alert("Google sign-in", messageFrom(e)))}
           />
         </View>
       </View>
