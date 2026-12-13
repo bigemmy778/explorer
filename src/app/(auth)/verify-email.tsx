@@ -13,7 +13,7 @@ const RESEND_SECONDS = 30;
 
 export default function VerifyEmail() {
   const router = useRouter();
-  const { pendingEmail, verifyEmail, resendCode, devHint } = useAuth();
+  const { pendingEmail, verifyEmail, resendCode } = useAuth();
 
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -73,8 +73,6 @@ export default function VerifyEmail() {
       {error ? <Alert kind="error" message={error} onDismiss={() => setError(null)} /> : null}
 
       <CodeInput value={code} onChange={setCode} onComplete={submit} editable={!loading} />
-
-      {devHint ? <Text className="font-jakarta text-xs text-muted">{devHint}</Text> : null}
 
       <Button title="Verify email" trailingIcon={ArrowRight} loading={loading} onPress={() => submit(code)} className="mt-3 h-[52px]" />
 

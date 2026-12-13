@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { ArrowRight, Lock, Mail } from "lucide-react-native";
 import { useAuth } from "@/lib/auth/auth-provider";
 import { messageFrom } from "@/lib/auth/errors";
-import { AuthError } from "@/lib/auth/types";
 import { Alert } from "@/components/alert";
 import { AuthScreen } from "@/components/auth-screen";
 import { Button } from "@/components/button";
@@ -27,13 +26,13 @@ export default function SignIn() {
     setError(null);
     setLoading(true);
     try {
-      await signIn({ email, password }); // on success the route guard moves the user to home
+      const result = await signIn({ email, password });
+      // "signed-in": the route guard moves the user to home.
+      // "needs-code": new device, Clerk emailed a code, so continue on the code screen.
+      if (result === "needs-code") router.push("/verify-email");
     } catch (e) {
-      if (e instanceof AuthError && e.code === "unverified") {
-        router.push("/verify-email"); // email not confirmed yet: a new code was sent
-      } else {
-        setError(messageFrom(e));
-      }
+      setError(messageFrom(e));
+    } finally {
       setLoading(false);
     }
   };
