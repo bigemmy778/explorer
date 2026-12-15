@@ -24,9 +24,14 @@ type AuthContextValue = {
   resendCode: () => Promise<void>;
   signInWithProvider: (provider: SocialProvider) => Promise<void>;
   signOut: () => Promise<void>;
+  resetEmail: string | null;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (code: string, password: string) => Promise<void>;
+  resendResetCode: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+
 
 const notReady = () => new AuthError("Still loading. Please try again in a moment.");
 
@@ -36,6 +41,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { startSSOFlow } = useSSO();
   const { isLoaded: signUpReady, signUp: clerkSignUp, setActive: activateSignUp } = useSignUp();
   const { isLoaded: signInReady, signIn: clerkSignIn, setActive: activateSignIn } = useSignIn();
+  const [resetEmail, setResetEmail] = useState<string | null>(null);
 
   const [pending, setPending] = useState<{ email: string; step: Step } | null>(null);
 
@@ -123,42 +129,81 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [pending, signUpReady, signInReady, clerkSignUp, clerkSignIn]);
 
   // Google and Apple are not connected yet (this step covers email sign-in only).
-const signInWithProvider = useCallback(
-  async (provider: SocialProvider) => {
-    if (provider !== "google") throw new AuthError("Apple sign-in isn't connected yet.");
+  const signInWithProvider = useCallback(
+    async (provider: SocialProvider) => {
+      if (provider !== "google") throw new AuthError("Apple sign-in isn't connected yet.");
 
-    try {
-      const result = await startSSOFlow({
-        strategy: "oauth_google",
-        redirectUrl: AuthSession.makeRedirectUri(),
+      try {
+        const result = await startSSOFlow({
+          strategy: "oauth_google",
+          redirectUrl: AuthSession.makeRedirectUri(),
+        });
+        const { createdSessionId, setActive, authSessionResult, signIn, signUp } = result;
+
+        console.log("[google-sso]", {
+          createdSessionId,
+          authSession: authSessionResult?.type,
+          signInStatus: signIn?.status,
+          firstFactor: signIn?.firstFactorVerification?.status,
+          firstFactorError: signIn?.firstFactorVerification?.error,
+          signUpStatus: signUp?.status,
+          missingFields: signUp?.missingFields,
+          externalAccount: signUp?.verifications?.externalAccount?.status,
+          externalError: signUp?.verifications?.externalAccount?.error,
+        });
+
+        if (createdSessionId && setActive) {
+          await setActive({ session: createdSessionId });
+          return;
+        }
+        if (authSessionResult?.type === "cancel" || authSessionResult?.type === "dismiss") return;
+        throw new AuthError("We couldn't finish signing in with Google. Please try again.");
+      } catch (e) {
+        console.log("[google-sso error]", JSON.stringify(e, null, 2));
+        throw e;
+      }
+    },
+    [startSSOFlow],
+  );
+
+  // forgot password section
+
+  const requestPasswordReset = useCallback(
+    async (email: string) => {
+      if (!signInReady) throw notReady();
+      await clerkSignIn.create({ strategy: "reset_password_email_code", identifier: email.trim() });
+      setResetEmail(email.trim().toLowerCase());
+    },
+    [signInReady, clerkSignIn],
+  );
+
+  const resendResetCode = useCallback(async () => {
+    if (!resetEmail) return;
+    if (!signInReady) throw notReady();
+    await clerkSignIn.create({ strategy: "reset_password_email_code", identifier: resetEmail });
+  }, [resetEmail, signInReady, clerkSignIn]);
+
+  const resetPassword = useCallback(
+    async (code: string, password: string) => {
+      if (!signInReady) throw notReady();
+      const result = await clerkSignIn.attemptFirstFactor({
+        strategy: "reset_password_email_code",
+        code,
+        password,
       });
-      const { createdSessionId, setActive, authSessionResult, signIn, signUp } = result;
-
-      console.log("[google-sso]", {
-        createdSessionId,
-        authSession: authSessionResult?.type,
-        signInStatus: signIn?.status,
-        firstFactor: signIn?.firstFactorVerification?.status,
-        firstFactorError: signIn?.firstFactorVerification?.error,
-        signUpStatus: signUp?.status,
-        missingFields: signUp?.missingFields,
-        externalAccount: signUp?.verifications?.externalAccount?.status,
-        externalError: signUp?.verifications?.externalAccount?.error,
-      });
-
-      if (createdSessionId && setActive) {
-        await setActive({ session: createdSessionId });
+      const status: string = result.status ?? "";
+      if (status === "complete") {
+        await activateSignIn({ session: result.createdSessionId });
         return;
       }
-      if (authSessionResult?.type === "cancel" || authSessionResult?.type === "dismiss") return;
-      throw new AuthError("We couldn't finish signing in with Google. Please try again.");
-    } catch (e) {
-      console.log("[google-sso error]", JSON.stringify(e, null, 2));
-      throw e;
-    }
-  },
-  [startSSOFlow],
-);
+      if (status === "needs_second_factor") {
+        throw new AuthError("Your account needs an extra verification step that the app doesn't support yet.");
+      }
+      throw new AuthError("We couldn't reset your password. Please try again.");
+    },
+    [signInReady, clerkSignIn, activateSignIn],
+  );
+
 
   const signOut = useCallback(async () => {
     await clerkSignOut();
@@ -176,8 +221,12 @@ const signInWithProvider = useCallback(
       resendCode,
       signInWithProvider,
       signOut,
+      resetEmail,
+      requestPasswordReset,
+      resetPassword,
+      resendResetCode,
     }),
-    [isLoaded, session, pending, signUp, signIn, verifyEmail, resendCode, signInWithProvider, signOut],
+    [isLoaded, session, pending, signUp, signIn, verifyEmail, resendCode, signInWithProvider, signOut,resetEmail,requestPasswordReset,resetPassword,resendResetCode,],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

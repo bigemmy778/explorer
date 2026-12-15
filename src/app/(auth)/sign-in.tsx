@@ -78,6 +78,16 @@ export default function SignIn() {
         onChangeText={setPassword}
       />
 
+      {/* forgot passord button */}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Forgot password"
+        onPress={() => router.push("/forgot-password")}
+        className="-mt-1 min-h-9 items-end justify-center active:opacity-70"
+      >
+        <Text className="font-jakarta-semibold text-caption text-ink">Forgot password?</Text>
+      </Pressable>
+
       <Button title="Sign in" trailingIcon={ArrowRight} loading={loading} onPress={submit} className="mt-3 h-[52px]" />
 
       <View className="flex-row items-center gap-3">
