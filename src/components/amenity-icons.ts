@@ -1,0 +1,35 @@
+import {
+  Car,
+  Coffee,
+  Dumbbell,
+  Flame,
+  Laptop,
+  Mountain,
+  ShieldCheck,
+  Snowflake,
+  Sunset,
+  Umbrella,
+  Utensils,
+  Waves,
+  Wifi,
+  Zap,
+  type LucideIcon,
+} from "lucide-react-native";
+import type { AmenityKey } from "../data/properties";
+
+export const AMENITY_ICONS: Record<AmenityKey, LucideIcon> = {
+  wifi: Wifi,
+  pool: Waves,
+  ac: Snowflake,
+  generator: Zap,
+  security: ShieldCheck,
+  parking: Car,
+  kitchen: Utensils,
+  gym: Dumbbell,
+  breakfast: Coffee,
+  oceanView: Sunset,
+  mountainView: Mountain,
+  bbq: Flame,
+  workspace: Laptop,
+  beachAccess: Umbrella,
+};

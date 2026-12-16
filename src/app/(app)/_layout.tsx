@@ -1,6 +1,11 @@
 import { Stack } from "expo-router";
 
-// Signed-in screens: home, design-system.
+// Signed-in area. The four tabs live in (tabs); other screens (like the design system) stack on top.
 export default function AppLayout() {
-  return <Stack />;
+  return (
+    <Stack>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="design-system" options={{ title: "Design system" }} />
+    </Stack>
+  );
 }
