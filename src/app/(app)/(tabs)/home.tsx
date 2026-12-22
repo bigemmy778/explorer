@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import Animated, { FadeInDown, LinearTransition } from "react-native-reanimated";
 import {
@@ -14,12 +14,13 @@ import {
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { properties, type Property, type StayType } from "@/data/properties";
+import type { Property, StayType } from "@/data/properties";
+import { useStays } from "@/lib/sanity/use-stays";
 import { Avatar } from "@/components/avatar";
 import { FeaturedCard } from "@/components/featured-card";
 import { FilterChip } from "@/components/filter-chip";
 import { Icon } from "@/components/icon";
-import { EASE_OUT } from "../../../lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import { colors } from "@/theme/colors";
 
 type Category = "all" | StayType;
@@ -42,6 +43,7 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
+  const { stays, status, refreshing, refresh } = useStays();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("all");
 
@@ -49,10 +51,10 @@ export default function Home() {
   // Every stay in the chosen category: featured ones first, then the best rated.
   const feed = useMemo(
     () =>
-      properties
+      stays
         .filter((p) => category === "all" || p.type === category)
         .sort((a, b) => Number(b.featured) - Number(a.featured) || b.rating - a.rating),
-    [category],
+    [stays, category],
   );
 
   // Hands the sentence to the Search tab. `t` changes every time so searching the same words twice still updates it.
@@ -134,8 +136,10 @@ export default function Home() {
         ))}
       </Animated.View>
 
-      <Text className="px-6 font-jakarta-semibold text-caption text-muted">
-        {feed.length} {feed.length === 1 ? "stay" : "stays"}
+      <Text accessibilityLiveRegion="polite" className="px-6 font-jakarta-semibold text-caption text-muted">
+        {status === "loading"
+          ? "Loading stays…"
+          : `${feed.length} ${feed.length === 1 ? "stay" : "stays"}${status === "offline" ? " · saved copy, pull down to retry" : ""}`}
       </Text>
     </View>
   );
@@ -162,6 +166,15 @@ export default function Home() {
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
+      refreshing={refreshing}
+      onRefresh={refresh}
+      ListEmptyComponent={
+        status === "loading" ? (
+          <View style={{ alignItems: "center", paddingTop: 48 }}>
+            <ActivityIndicator color={colors.ink} />
+          </View>
+        ) : undefined
+      }
       initialNumToRender={4}
       windowSize={7}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 32 }}

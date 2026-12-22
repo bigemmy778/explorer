@@ -56,6 +56,20 @@
       "source": "clerk/skills",
       "sourceType": "github"
     },
+    "content-experimentation-best-practices": {
+      "commit": "a20c30fad4f57db059d15076396b66da9e3db216",
+      "computedHash": "7bdce53eb54950f5403c00931167c7fa0b33f0b4bd0eefc207d1043a36df626c",
+      "skillPath": "skills/content-experimentation-best-practices/SKILL.md",
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
+    },
+    "content-modeling-best-practices": {
+      "commit": "a20c30fad4f57db059d15076396b66da9e3db216",
+      "computedHash": "5cacac21174e773cae8e74ecdc2ad41f6d9fcd4ce467f80773d234f439778f56",
+      "skillPath": "skills/content-modeling-best-practices/SKILL.md",
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
+    },
     "expo-animation": {
       "commit": "1223b9b2e3e2081f6728369472601990515d9c58",
       "computedHash": "b16ce0b66ffeb70479baa0095e06495a352debe12894b81ab98dbd40d93d43cd",
@@ -89,6 +103,13 @@
       "computedHash": "ee023d92fdf52f8ddf50c267b72e453e592249110e9ad262ed186248bc296199",
       "skillPath": "plugins/expo/skills/expo-router/SKILL.md",
       "source": "expo/skills",
+      "sourceType": "github"
+    },
+    "sanity-best-practices": {
+      "commit": "a20c30fad4f57db059d15076396b66da9e3db216",
+      "computedHash": "5544ca78a1ac0eace578b207105001b8aa0a6ce9e2ac10acef284331dbd73d80",
+      "skillPath": "skills/sanity-best-practices/SKILL.md",
+      "source": "sanity-io/agent-toolkit",
       "sourceType": "github"
     }
   },
