@@ -1,15 +1,16 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
 import { ChevronDown, ChevronLeft, Search as SearchIcon, SlidersHorizontal, X } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { properties, type Property } from "@/data/properties";
+import type { Property } from "@/data/properties";
+import { useStays } from "@/lib/sanity/use-stays";
 import { searchStays, SORT_LABELS, type SortKey } from "@/lib/search/search";
 import { FilterChip } from "@/components/filter-chip";
 import { Icon } from "@/components/icon";
 import { StayRow } from "@/components/stay-row";
-import { EASE_OUT } from "../../../lib/motion";
+import { EASE_OUT } from "@/lib/motion";
 import { colors } from "@/theme/colors";
 
 const SUGGESTIONS = [
@@ -35,6 +36,7 @@ export default function SearchScreen() {
   const [sort, setSort] = useState<SortKey>("best");
   const [sortOpen, setSortOpen] = useState(false);
   const [saved, setSaved] = useState<Set<string>>(new Set());
+  const { stays, status, refreshing, refresh } = useStays();
 
   // The Home search bar sends its sentence here. `t` changes on every send, so the same words twice still apply.
   useEffect(() => {
@@ -47,12 +49,12 @@ export default function SearchScreen() {
   const results = useMemo(
     () =>
       searchStays(
-        properties,
+        stays,
         deferredQuery,
         { type: cabins ? "cabin" : undefined, maxPrice: under ? UNDER_PRICE : undefined, pets },
         sort,
       ),
-    [deferredQuery, cabins, under, pets, sort],
+    [stays, deferredQuery, cabins, under, pets, sort],
   );
 
   const toggleSaved = (id: string) =>
@@ -129,7 +131,7 @@ export default function SearchScreen() {
 
         <View className="flex-row items-center justify-between">
           <Text accessibilityLiveRegion="polite" className="font-jakarta-semibold text-caption text-ink">
-            {results.length} {results.length === 1 ? "stay" : "stays"}
+            {status === "loading" ? "Loading stays…" : `${results.length} ${results.length === 1 ? "stay" : "stays"}`}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -180,7 +182,14 @@ export default function SearchScreen() {
       contentInsetAdjustmentBehavior="automatic"
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 32 }}
+      refreshing={refreshing}
+      onRefresh={refresh}
       ListEmptyComponent={
+        status === "loading" ? (
+          <View style={{ alignItems: "center", paddingTop: 48 }}>
+            <ActivityIndicator color={colors.ink} />
+          </View>
+        ) : (
         <Animated.View
           entering={FadeIn.duration(250).easing(EASE_OUT)}
           style={{ alignItems: "center", gap: 12, paddingHorizontal: 16, paddingTop: 64 }}
@@ -207,6 +216,7 @@ export default function SearchScreen() {
             ))}
           </View>
         </Animated.View>
+        )
       }
     />
   );
