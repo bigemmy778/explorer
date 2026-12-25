@@ -12,13 +12,13 @@ const appleLogo = require("../../assets/images/appleLogo.png");
 
 // Apple's PNG is made for a 44pt button: the logo height must match the button height.
 const APPLE_BUTTON_HEIGHT = 44;
-const appleAsset = RNImage.resolveAssetSource(appleLogo);
+const appleAsset = RNImage.resolveAssetSource?.(appleLogo);
 // Fall back to a square if the size can't be read, so the logo still shows.
 const appleLogoWidth =
   appleAsset?.width && appleAsset?.height
     ? (APPLE_BUTTON_HEIGHT * appleAsset.width) / appleAsset.height
     : APPLE_BUTTON_HEIGHT;
-    
+
 export function SocialAuthButtons({ onError }: { onError?: (message: string) => void }) {
   const { signInWithProvider } = useAuth();
   const [busy, setBusy] = useState<SocialProvider | null>(null);

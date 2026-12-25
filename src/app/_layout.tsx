@@ -1,11 +1,13 @@
 import "./global.css";
-import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { useEffect, useRef } from "react";
+import { Stack, usePathname } from "expo-router";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { ClerkProvider } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
+import { PostHogProvider } from "posthog-react-native";
 import { AuthProvider, useAuth } from "@/lib/auth/auth-provider";
+import { posthog } from "@/lib/posthog";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -34,12 +36,21 @@ export default function RootLayout() {
 
   // tokenCache stores Clerk's session token in the device's secure storage,
   // which is what keeps the user signed in after the app is closed.
-  return (
+  const appTree = (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <AuthProvider>
         <Navigator />
       </AuthProvider>
     </ClerkProvider>
+  );
+
+  // PostHog is skipped entirely when its token is not configured.
+  return posthog ? (
+    <PostHogProvider client={posthog} autocapture={{ captureScreens: false }}>
+      {appTree}
+    </PostHogProvider>
+  ) : (
+    appTree
   );
 }
 
@@ -47,6 +58,16 @@ export default function RootLayout() {
 // was in disappears, the router falls back to index, and index redirects by session.
 function Navigator() {
   const { isLoaded, session } = useAuth();
+  const pathname = usePathname();
+  const previousPathname = useRef<string | undefined>(undefined);
+
+  // Manual screen tracking for Expo Router, without route params that could hold personal data.
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      posthog?.screen(pathname, { previous_screen: previousPathname.current ?? null });
+      previousPathname.current = pathname;
+    }
+  }, [pathname]);
 
   // Keep the splash screen up until Clerk has restored the saved session,
   // so a signed-in user never sees a flash of onboarding.

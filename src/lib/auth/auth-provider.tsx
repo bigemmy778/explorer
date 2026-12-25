@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth as useClerkAuth, useSSO, useUser } from "@clerk/expo";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { useSignIn, useSignUp } from "@clerk/expo/legacy";
+import { posthog } from "@/lib/posthog";
 import { AuthError, type Session, type SignInInput, type SignUpInput, type SocialProvider } from "./types";
 WebBrowser.maybeCompleteAuthSession();
 // The ONLY file that talks to Clerk. Screens use `useAuth()` from here and never import Clerk,
@@ -54,6 +55,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [isSignedIn, user]);
 
+  // Tie PostHog to the signed-in Clerk user: identify once per user id (covers sign-up, sign-in,
+  // SSO and a restored session), and reset when they sign out so the next user starts clean.
+  const identifiedUserId = useRef<string | null>(null);
+  const clerkUserId = user?.id;
+  const clerkEmail = user?.primaryEmailAddress?.emailAddress;
+  const clerkName = user?.fullName ?? undefined;
+  useEffect(() => {
+    if (!isLoaded || !posthog) return;
+    if (isSignedIn && clerkUserId) {
+      if (identifiedUserId.current === clerkUserId) return;
+      identifiedUserId.current = clerkUserId;
+      const properties: Record<string, string> = {};
+      if (clerkEmail) properties.email = clerkEmail;
+      if (clerkName) properties.name = clerkName;
+      posthog.identify(clerkUserId, properties);
+    } else if (!isSignedIn && identifiedUserId.current) {
+      identifiedUserId.current = null;
+      posthog.reset();
+    }
+  }, [isLoaded, isSignedIn, clerkUserId, clerkEmail, clerkName]);
+
   const signUp = useCallback(
     async ({ name, email, password }: SignUpInput) => {
       if (!signUpReady) throw notReady();
@@ -78,6 +100,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (status === "complete") {
         await activateSignIn({ session: result.createdSessionId });
+        posthog?.capture("user_signed_in", { method: "password" });
+        posthog?.logger.info("auth sign-in completed", { method: "password" });
         return "signed-in" as const;
       }
 
@@ -105,6 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new AuthError("We couldn't finish creating your account. Please try again.");
         }
         await activateSignUp({ session: result.createdSessionId });
+        posthog?.capture("user_signed_up", { method: "email_code" });
+        posthog?.logger.info("auth sign-up completed", { method: "email_code" });
       } else {
         if (!signInReady) throw notReady();
         const result = await clerkSignIn.attemptSecondFactor({ strategy: "email_code", code });
@@ -112,6 +138,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           throw new AuthError("We couldn't sign you in. Please try again.");
         }
         await activateSignIn({ session: result.createdSessionId });
+        posthog?.capture("user_signed_in", { method: "email_code" });
       }
     },
     [pending, signUpReady, signInReady, clerkSignUp, clerkSignIn, activateSignUp, activateSignIn],
@@ -154,6 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         if (createdSessionId && setActive) {
           await setActive({ session: createdSessionId });
+          posthog?.capture("user_signed_in", { method: "google" });
+          posthog?.logger.info("auth sign-in completed", { method: "google" });
           return;
         }
         if (authSessionResult?.type === "cancel" || authSessionResult?.type === "dismiss") return;
@@ -194,9 +223,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const status: string = result.status ?? "";
       if (status === "complete") {
         await activateSignIn({ session: result.createdSessionId });
+        posthog?.capture("password_reset_completed");
+        posthog?.logger.info("auth password reset completed");
         return;
       }
       if (status === "needs_second_factor") {
+        posthog?.logger.warn("auth password reset blocked by unsupported second factor");
         throw new AuthError("Your account needs an extra verification step that the app doesn't support yet.");
       }
       throw new AuthError("We couldn't reset your password. Please try again.");
@@ -206,6 +238,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
   const signOut = useCallback(async () => {
+    // Captured before Clerk signs out, while the event is still attributed to the user.
+    posthog?.capture("user_signed_out");
     await clerkSignOut();
     setPending(null);
   }, [clerkSignOut]);

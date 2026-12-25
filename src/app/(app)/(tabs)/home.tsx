@@ -8,13 +8,16 @@ import {
   Home as HomeIcon,
   Mountain,
   Palmtree,
+  RotateCw,
   Search,
   Sparkles,
   Waves,
+  WifiOff,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "@/lib/auth/auth-provider";
 import type { Property, StayType } from "@/data/properties";
+import { posthog } from "@/lib/posthog";
 import { useStays } from "@/lib/sanity/use-stays";
 import { Avatar } from "@/components/avatar";
 import { FeaturedCard } from "@/components/featured-card";
@@ -43,7 +46,7 @@ export default function Home() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { session } = useAuth();
-  const { stays, status, refreshing, refresh } = useStays();
+  const { stays, status, refreshing, refresh, retry } = useStays();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<Category>("all");
 
@@ -59,6 +62,7 @@ export default function Home() {
 
   // Hands the sentence to the Search tab. `t` changes every time so searching the same words twice still updates it.
   const openSearch = () => {
+    posthog?.capture("stay_search_submitted", { query_length: query.trim().length, source: "home" });
     router.navigate({ pathname: "/search", params: { q: query.trim(), t: String(Date.now()) } });
     setQuery("");
   };
@@ -131,7 +135,10 @@ export default function Home() {
             icon={c.icon}
             tone="yellow"
             selected={category === c.key}
-            onPress={() => setCategory(c.key)}
+            onPress={() => {
+              setCategory(c.key);
+              posthog?.capture("stay_category_selected", { category: c.key });
+            }}
           />
         ))}
       </Animated.View>
@@ -139,7 +146,9 @@ export default function Home() {
       <Text accessibilityLiveRegion="polite" className="px-6 font-jakarta-semibold text-caption text-muted">
         {status === "loading"
           ? "Loading stays…"
-          : `${feed.length} ${feed.length === 1 ? "stay" : "stays"}${status === "offline" ? " · saved copy, pull down to retry" : ""}`}
+          : status === "error"
+            ? "Couldn't load stays"
+            : `${feed.length} ${feed.length === 1 ? "stay" : "stays"}`}
       </Text>
     </View>
   );
@@ -148,8 +157,10 @@ export default function Home() {
   // Category changes animate through itemLayoutAnimation below instead.
   const renderItem = ({ item }: { item: Property }) => (
     <View style={{ paddingHorizontal: 24 }}>
-      {/* Property details aren't built yet, so tapping a card only gives press feedback. */}
-      <FeaturedCard property={item} />
+      <FeaturedCard
+        property={item}
+        onPress={() => router.push({ pathname: "/stay/[id]", params: { id: item.id, source: "home" } })}
+      />
     </View>
   );
 
@@ -173,7 +184,26 @@ export default function Home() {
           <View style={{ alignItems: "center", paddingTop: 48 }}>
             <ActivityIndicator color={colors.ink} />
           </View>
-        ) : undefined
+        ) : status === "error" ? (
+          <View style={{ alignItems: "center", gap: 12, paddingHorizontal: 24, paddingTop: 48 }}>
+            <View className="size-16 items-center justify-center rounded-full bg-lavender-tint">
+              <Icon icon={WifiOff} size={26} />
+            </View>
+            <Text className="font-jakarta-extrabold text-heading text-ink">Couldn't load stays</Text>
+            <Text className="text-center font-jakarta text-caption text-muted">Check your connection and try again.</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              onPress={retry}
+              className="mt-2 h-12 flex-row items-center gap-2 rounded-full bg-primary px-6 active:opacity-80"
+            >
+              <Icon icon={RotateCw} size={18} />
+              <Text className="font-jakarta-semibold text-caption text-ink">Try again</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View />
+        )
       }
       initialNumToRender={4}
       windowSize={7}
