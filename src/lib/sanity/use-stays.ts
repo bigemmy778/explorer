@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { properties as savedStays, type Property } from "@/data/properties";
+import type { Property } from "@/data/properties";
 import { fetchStays } from "./stays";
 
 // One shared copy for the whole app, so Home and Search never fetch twice and tab switches are instant.
+// Sanity is the only source: when it can't be reached the screens show an error with a retry, not old data.
 let cache: Property[] | null = null;
 let inFlight: Promise<Property[]> | null = null;
 
@@ -22,11 +23,11 @@ function load(force = false): Promise<Property[]> {
 
 export type StaysState = {
   stays: Property[];
-  // "loading": first fetch in progress. "ready": live from Sanity.
-  // "offline": the fetch failed, so these are the stays saved in the app.
-  status: "loading" | "ready" | "offline";
+  // "loading": first fetch in progress. "ready": live from Sanity. "error": the fetch failed and there is nothing to show.
+  status: "loading" | "ready" | "error";
   refreshing: boolean;
   refresh: () => void;
+  retry: () => void;
 };
 
 export function useStays(): StaysState {
@@ -34,8 +35,9 @@ export function useStays(): StaysState {
   const [status, setStatus] = useState<StaysState["status"]>(cache ? "ready" : "loading");
   const [refreshing, setRefreshing] = useState(false);
 
-  useEffect(() => {
+  const start = useCallback(() => {
     let active = true;
+    setStatus((s) => (s === "ready" ? s : "loading"));
     load()
       .then((live) => {
         if (!active) return;
@@ -44,16 +46,17 @@ export function useStays(): StaysState {
       })
       .catch((error) => {
         if (!active) return;
-        console.warn("[sanity] could not load stays, using the saved ones:", error);
-        // Keep anything we already had from an earlier load; otherwise fall back to the bundled list.
-        setStays((current) => (current.length ? current : savedStays));
-        setStatus((current) => (cache ? current : "offline"));
+        console.warn("[sanity] could not load stays:", error);
+        setStatus((s) => (s === "ready" ? s : "error"));
       });
     return () => {
       active = false;
     };
   }, []);
 
+  useEffect(() => start(), [start]);
+
+  // Pull-to-refresh. If it fails, keep showing what we already have.
   const refresh = useCallback(() => {
     setRefreshing(true);
     load(true)
@@ -65,5 +68,10 @@ export function useStays(): StaysState {
       .finally(() => setRefreshing(false));
   }, []);
 
-  return { stays, status, refreshing, refresh };
+  // The "Try again" button on the error state.
+  const retry = useCallback(() => {
+    start();
+  }, [start]);
+
+  return { stays, status, refreshing, refresh, retry };
 }

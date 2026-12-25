@@ -5,6 +5,7 @@ export default function AppLayout() {
   return (
     <Stack>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="stay/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="design-system" options={{ title: "Design system" }} />
     </Stack>
   );

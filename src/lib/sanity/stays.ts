@@ -3,7 +3,7 @@ import { sanityFetch } from "./client";
 
 // Everything Home and Search need for a stay. Detail-only fields (host, reviews, policies,
 // blocked dates) are left out on purpose; the Stay Details screen will fetch those itself.
-export const STAYS_QUERY = `*[_type == "stay"]{
+export const STAY_FIELDS = `{
   _id,
   title,
   type,
@@ -21,6 +21,8 @@ export const STAYS_QUERY = `*[_type == "stay"]{
   featured,
   "photoUrl": coalesce(photos[defined(url)][0].url, photos[defined(image.asset)][0].image.asset->url)
 }`;
+
+export const STAYS_QUERY = `*[_type == "stay"]${STAY_FIELDS}`;
 
 type RawStay = {
   _id: string;
@@ -55,10 +57,10 @@ export function toProperty(raw: RawStay): Property | null {
 
   return {
     id: raw._id.replace(/^stay-/, ""),
-    title: raw.title,
+    title: raw.title.trim(),
     type,
-    city: raw.city,
-    state: raw.state ?? "",
+    city: raw.city.trim(),
+    state: (raw.state ?? "").trim(),
     pricePerNight: raw.pricePerNight,
     rating: raw.rating ?? 0,
     reviewCount: raw.reviewCount ?? 0,

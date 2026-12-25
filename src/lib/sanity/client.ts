@@ -9,8 +9,17 @@ const API_VERSION = "2025-02-19";
 
 const TIMEOUT_MS = 10_000;
 
-export async function sanityFetch<T>(query: string, params: Record<string, string | number | boolean> = {}): Promise<T> {
-  const url = new URL(`https://${PROJECT_ID}.apicdn.sanity.io/v${API_VERSION}/data/query/${DATASET}`);
+export type SanityParams = Record<string, string | number | boolean | string[] | null>;
+
+// `useCdn: false` talks to the live API instead of the cached CDN. Semantic search (text::semanticSimilarity)
+// has to run there, and it is still a public read: no token is sent.
+export async function sanityFetch<T>(
+  query: string,
+  params: SanityParams = {},
+  { useCdn = true }: { useCdn?: boolean } = {},
+): Promise<T> {
+  const host = useCdn ? "apicdn" : "api";
+  const url = new URL(`https://${PROJECT_ID}.${host}.sanity.io/v${API_VERSION}/data/query/${DATASET}`);
   url.searchParams.set("query", query);
   url.searchParams.set("perspective", "published");
   // Sanity expects parameters as $name=<JSON value>.
