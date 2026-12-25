@@ -365,9 +365,9 @@ export default function StayDetails() {
               <>
                 <InfoCard
                   icon={MessageSquareText}
-                  title="Ask about policies"
+                  title="Ask about this stay"
                   subtitle="House rules, pets, check-in and more"
-                  onPress={() => setSheet("rules")}
+                  onPress={() => router.push({ pathname: "/ask/[id]", params: { id } })}
                 />
                 {detail.cancellation ? (
                   <InfoCard
@@ -419,7 +419,7 @@ export default function StayDetails() {
                     style={{ width: 56, height: 56, borderRadius: 28 }}
                   />
                 ) : (
-                  <Avatar name={detail.host.name} size={56} />
+                  <Avatar name={detail.host.name} photoUrl={detail.host.photoUrl} size={56} />
                 )}
                 <View className="flex-1 gap-0.5">
                   <Text className="font-jakarta-bold text-body text-ink">
