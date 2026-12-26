@@ -14,8 +14,6 @@ import {
 import { Image } from "expo-image";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Animated, {
-  FadeInDown,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withSequence,
@@ -39,6 +37,7 @@ import {
 } from "lucide-react-native";
 import { Avatar } from "@/components/avatar";
 import { AMENITY_ICONS } from "@/components/amenity-icons";
+import { BookingSheet } from "@/components/booking-sheet";
 import { PolicySheet, type SheetKind } from "@/components/policy-sheet";
 import { PressableScale } from "@/components/pressable-scale";
 import { StayImage } from "@/components/stay-image";
@@ -49,10 +48,11 @@ import { useStay } from "@/lib/sanity/use-stay";
 import { useStays } from "@/lib/sanity/use-stays";
 import { AMENITY_LABELS } from "@/lib/search/amenities";
 import { cancellationHeadline, hostSubtitle, sampleTotal } from "@/lib/stay-text";
+import { priceBreakdown, emptySelection, type Selection } from "@/lib/trips/booking";
+import { nightsBetween } from "@/lib/trips/dates";
 import { colors } from "@/theme/colors";
 
 const HERO_HEIGHT = 360;
-const NOTICE_MS = 2600;
 
 // A round white button that sits on the photo.
 function RoundButton({
@@ -160,8 +160,8 @@ export default function StayDetails() {
   const [photoIndex, setPhotoIndex] = useState(0);
   const [saved, setSaved] = useState(false);
   const [sheet, setSheet] = useState<SheetKind | null>(null);
-  const [notice, setNotice] = useState(false);
-  const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [selection, setSelection] = useState<Selection>(emptySelection);
 
   // One event per time a stay is opened, with the facts we already know about it.
   const tracked = useRef(false);
@@ -185,19 +185,17 @@ export default function StayDetails() {
     });
   }, [id, source, base]);
 
-  useEffect(
-    () => () => {
-      if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    },
-    [],
-  );
-
   const goBack = () => (router.canGoBack() ? router.back() : router.replace("/home"));
 
-  const showComingSoon = () => {
-    setNotice(true);
-    if (noticeTimer.current) clearTimeout(noticeTimer.current);
-    noticeTimer.current = setTimeout(() => setNotice(false), NOTICE_MS);
+  // Booking is not live yet. The button opens the dates sheet, and a request is saved to Trips on this phone.
+  const openBooking = () => {
+    posthog?.capture("stay_book_tapped", {
+      stay_id: id,
+      price_per_night: property?.pricePerNight ?? null,
+      has_dates: Boolean(selection.checkIn && selection.checkOut),
+      source: "details",
+    });
+    setBookingOpen(true);
   };
 
   // --- not ready yet, or nothing to show ---
@@ -243,7 +241,14 @@ export default function StayDetails() {
   }
 
   const photos = detail?.photos.length ? detail.photos : [{ url: property.image, alt: property.title }];
-  const { nights, total } = sampleTotal(property.pricePerNight, detail?.minNights ?? 1, detail?.cleaningFee ?? null);
+  // With dates chosen the bar shows the real total. Without dates it shows a sample stay, and says how many nights.
+  const chosenNights = selection.checkIn && selection.checkOut ? nightsBetween(selection.checkIn, selection.checkOut) : 0;
+  const sample = sampleTotal(property.pricePerNight, detail?.minNights ?? 1, detail?.cleaningFee ?? null);
+  const nights = chosenNights > 0 ? chosenNights : sample.nights;
+  const total =
+    chosenNights > 0
+      ? priceBreakdown(property.pricePerNight, chosenNights, detail?.cleaningFee ?? null).total
+      : sample.total;
 
   // Up to four highlights: pets first when allowed, then the stay's own amenities.
   const highlights: { key: string; label: string; icon: LucideIcon }[] = [
@@ -439,22 +444,6 @@ export default function StayDetails() {
         </View>
       </ScrollView>
 
-      {notice ? (
-        <Animated.View
-          entering={FadeInDown.duration(200).easing(EASE_OUT)}
-          exiting={FadeOut.duration(150)}
-          accessibilityLiveRegion="polite"
-          pointerEvents="none"
-          style={{ position: "absolute", bottom: insets.bottom + 100, left: 20, right: 20, alignItems: "center" }}
-        >
-          <View className="rounded-full px-5 py-3" style={{ backgroundColor: colors.ink }}>
-            <Text className="font-jakarta-semibold text-caption text-surface">
-              Booking is coming soon. We're getting it ready.
-            </Text>
-          </View>
-        </Animated.View>
-      ) : null}
-
       {/* always-visible price and Book button */}
       <View
         className="flex-row items-center justify-between gap-4 border-t border-canvas bg-surface px-5 pt-3"
@@ -469,7 +458,7 @@ export default function StayDetails() {
           </Text>
         </View>
         <PressableScale
-          onPress={showComingSoon}
+          onPress={openBooking}
           accessibilityRole="button"
           accessibilityLabel="Book this stay"
           className="rounded-full"
@@ -479,6 +468,16 @@ export default function StayDetails() {
           </View>
         </PressableScale>
       </View>
+
+      <BookingSheet
+        visible={bookingOpen}
+        detail={detail}
+        property={property}
+        selection={selection}
+        onChange={setSelection}
+        onClose={() => setBookingOpen(false)}
+        onSaved={() => setSelection(emptySelection)}
+      />
 
       <PolicySheet kind={sheet} detail={detail} property={property} onClose={() => setSheet(null)} />
     </View>
